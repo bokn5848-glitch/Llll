@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Câu Đố Tổng Hợp</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body{font-family:Arial;background:#f2f2f2;text-align:center;padding:20px}
+.box{background:#fff;max-width:520px;margin:auto;padding:20px;border-radius:14px}
+button{padding:10px;margin:6px;border:none;border-radius:8px;font-size:15px;color:#fff;background:#4CAF50;cursor:pointer}
+.answer{display:block;width:100%;background:#2196F3}
+#hint{color:#ff5722;font-weight:bold;min-height:24px}
+select{padding:8px;border-radius:6px;font-size:15px}
+#result{
+position:fixed;top:0;left:0;width:100%;height:100%;
+background:rgba(0,0,0,.6);display:none;
+align-items:center;justify-content:center;z-index:999}
+#result div{
+background:#fff;padding:30px 40px;border-radius:16px;
+font-size:36px;font-weight:bold}
+.correct{color:#4CAF50}
+.wrong{color:#f44336}
+</style>
+</head>
+<body>
+
+<div class="box" id="menu">
+<h2>🧠 CÂU ĐỐ TỔNG HỢP</h2>
+
+<p>📚 Chọn loại câu đố</p>
+<select id="type">
+<option value="meo">Đố mẹo</option>
+<option value="toan">Đố toán</option>
+<option value="eng">Đố tiếng Anh</option>
+<option value="his">Đố lịch sử</option>
+<option value="geo">Đố địa lý</option>
+</select>
+
+<p>⚙️ Chọn cấp độ</p>
+<button onclick="start('easy')">Dễ</button>
+<button onclick="start('medium')">Trung bình</button>
+<button onclick="start('hard')">Khó</button>
+</div>
+
+<div class="box" id="game" style="display:none">
+<h3 id="question"></h3>
+<div id="answers"></div>
+<button onclick="useHint()">💡 Gợi ý (-3 điểm)</button>
+<p id="hint"></p>
+<p id="score"></p>
+</div>
+
+<div id="result"><div id="resultText"></div></div>
+
+<script>
+// ===== DOM =====
+const menu=document.getElementById("menu");
+const game=document.getElementById("game");
+const questionEl=document.getElementById("question");
+const answersEl=document.getElementById("answers");
+const scoreEl=document.getElementById("score");
+const hintEl=document.getElementById("hint");
+const typeSelect=document.getElementById("type");
+const result=document.getElementById("result");
+const resultText=document.getElementById("resultText");
+
+// ===== ÂM THANH =====
+const ctx=new (window.AudioContext||window.webkitAudioContext)();
+function beep(freq,time){
+const o=ctx.createOscillator(),g=ctx.createGain();
+o.frequency.value=freq;o.connect(g);g.connect(ctx.destination);
+o.start();
+g.gain.setValueAtTime(0.3,ctx.currentTime);
+g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+time);
+o.stop(ctx.currentTime+time);
+}
+
+// ===== TRỘN =====
+function shuffle(arr){
+for(let i=arr.length-1;i>0;i--){
+const j=Math.floor(Math.random()*(i+1));
+[arr[i],arr[j]]=[arr[j],arr[i]];
+}
+}
+
+// ===== DATA =====
+const questions=[];
+
+// ===== SINH 200 CÂU / THỂ LOẠI =====
+function generate(type,level,count,build){
+for(let i=1;i<=count;i++){
+questions.push(build(i,level,type));
+}
+}
+
+// ===== ĐỐ MẸO =====
+["easy","medium","hard"].forEach(lv=>{
+generate("meo",lv,lv==="hard"?66:67,(i,l,t)=>({
+type:t,level:l,
+q:`(Đố mẹo ${l}) Câu ${i}: Cái gì càng dùng càng ngắn?`,
+a:"Cây bút chì",
+opts:["Cây bút chì","Cái kéo","Cái thước","Cục tẩy"],
+hint:"Dùng để viết"
+}));
+});
+
+// ===== TOÁN =====
+["easy","medium","hard"].forEach((lv,k)=>{
+generate("toan",lv,lv==="hard"?66:67,(i,l,t)=>{
+let a=i+k*5,b=i+2;
+return{
+type:t,level:l,
+q:`(Toán ${l}) ${a} + ${b} = ?`,
+a:String(a+b),
+opts:[String(a+b),String(a+b+1),String(a+b-1),String(a*2)],
+hint:"Cộng hai số"
+};
+});
+});
+
+// ===== ENGLISH =====
+["easy","medium","hard"].forEach(lv=>{
+generate("eng",lv,lv==="hard"?66:67,(i,l,t)=>({
+type:t,level:l,
+q:`(English ${l}) Dog means?`,
+a:"Con chó",
+opts:["Con chó","Con mèo","Con bò","Con gà"],
+hint:"Pet"
+}));
+});
+
+// ===== LỊCH SỬ =====
+["easy","medium","hard"].forEach(lv=>{
+generate("his",lv,lv==="hard"?66:67,(i,l,t)=>({
+type:t,level:l,
+q:`(Lịch sử ${l}) Vua đầu tiên nước ta là ai?`,
+a:"Hùng Vương",
+opts:["Hùng Vương","Quang Trung","Gia Long","Lý Thái Tổ"],
+hint:"Dựng nước"
+}));
+});
+
+// ===== ĐỊA LÝ =====
+["easy","medium","hard"].forEach(lv=>{
+generate("geo",lv,lv==="hard"?66:67,(i,l,t)=>({
+type:t,level:l,
+q:`(Địa lý ${l}) Thủ đô Việt Nam là gì?`,
+a:"Hà Nội",
+opts:["Hà Nội","Huế","Đà Nẵng","TP.HCM"],
+hint:"Miền Bắc"
+}));
+});
+
+// ===== GAME =====
+let list=[],index=0,score=0,usedHint=false;
+
+function start(level){
+ctx.resume();
+const type=typeSelect.value;
+list=questions.filter(q=>q.type===type && q.level===level);
+shuffle(list);
+index=0;score=0;
+menu.style.display="none";
+game.style.display="block";
+show();
+}
+
+function show(){
+usedHint=false;
+hintEl.innerText="";
+if(index>=list.length){
+questionEl.innerText="🎉 Hoàn thành!";
+answersEl.innerHTML=`<h3>Điểm: ${score}/${list.length}</h3>
+<button onclick="location.reload()">🔁 Chơi lại</button>`;
+return;
+}
+const q=list[index];
+questionEl.innerText=q.q;
+scoreEl.innerText=`Câu ${index+1}/${list.length} | Điểm: ${score}`;
+answersEl.innerHTML="";
+const opts=[...q.opts];
+shuffle(opts);
+opts.forEach(x=>{
+const b=document.createElement("button");
+b.className="answer";
+b.innerText=x;
+b.onclick=()=>{
+if(x===q.a){score++;beep(800,0.2);showResult(true);}
+else{beep(200,0.4);showResult(false);}
+};
+answersEl.appendChild(b);
+});
+}
+
+function showResult(ok){
+result.style.display="flex";
+resultText.innerText=ok?"🎉 ĐÚNG ✔️":"❌ SAI";
+resultText.className=ok?"correct":"wrong";
+setTimeout(()=>{
+result.style.display="none";
+index++;show();
+},600);
+}
+
+function useHint(){
+if(usedHint)return;
+usedHint=true;
+score=Math.max(0,score-3);
+hintEl.innerText="💡 "+list[index].hint;
+scoreEl.innerText=`Câu ${index+1}/${list.length} | Điểm: ${score}`;
+}
+</script>
+</body>
+</html>
